@@ -8,76 +8,74 @@ namespace SealTheSlice
 {
     internal static class MeshSlicer
     {
-        public static CutResult SeperateByCut(CuttableObject cuttable, CutterBase cutter)
+
+        /// <summary>
+        /// Cast the cut in both sides of the mesh, then ear clip the hole and add the new triangles to the mesh.<br/>
+        /// <b>Pros:</b> it's pretty fast <br/>
+        /// <b>Cons:</b> doesn't cut the sides of the mesh, and can't cut if part of the cut interlap with another hole
+        /// </summary>
+        /// <param name="cuttable"></param>
+        /// <param name="cutter"></param>
+        /// <returns></returns>
+        public static CutResult SeperateByCut_InsertWithEarClipper(CuttableObject cuttable, CutterBase cutter)
         {
             MatrixTranslator matrixTranslator = new MatrixTranslator(cuttable.transform, cutter.transform);
             VertexMesh mesh = new VertexMesh(cuttable.SharedMesh);
             matrixTranslator.MoveAround(mesh);
-            CutShape cut = cutter.GetShape();
+            Polygon cut = cutter.ToPolygon();
+            cut.Refresh();
 
-            foreach (var plane in cut.planes)
+            List<Triangle> trianglesSurroundingHole_front = new List<Triangle>();
+            List<Triangle> trianglesSurroundingHole_back = new List<Triangle>();
+
+
+            foreach (var triangle in mesh.Triangles)
             {
-                SliceMesh(ref mesh, plane.Plane);
+                if (cut.IsAroundTheShape(triangle) || cut.IsInsideTheShape(triangle))
+                {
+                    if (triangle.Normal.z > 0)
+                        trianglesSurroundingHole_front.Add(triangle);
+                    else if (triangle.Normal.z < 0)
+                        trianglesSurroundingHole_back.Add(triangle);
+                }
+            }
+
+            Polygon frontCut = cut.Copy();
+            Polygon backCut = cut.Copy();
+            backCut.Reverse();
+            InsertCutInFace(mesh, frontCut, trianglesSurroundingHole_front);
+            InsertCutInFace(mesh, backCut, trianglesSurroundingHole_back);
+
+            VertexMesh cutsMesh = new VertexMesh();
+
+            foreach (var triangle in EarClipper.FillSimplePolygon(frontCut))
+            {
+                cutsMesh.AddTriangle(triangle);
+            }
+            foreach (var triangle in EarClipper.FillSimplePolygon(backCut))
+            {
+                cutsMesh.AddTriangle(triangle);
             }
 
             VertexMesh insideMesh = new VertexMesh();
-            VertexMesh outsideMesh = new VertexMesh();
-            foreach (var triangle in mesh.Triangles)
-            {
-                if (cut.IsInside(triangle))
-                    insideMesh.AddTriangle(triangle);
-                else
-                    outsideMesh.AddTriangle(triangle);
-            }
-
-            VertexMesh insideMeshFill = new VertexMesh();
-            VertexMesh outsideMeshFill = new VertexMesh();
-            FillTheInside(insideMesh, true, cut, insideMeshFill);
-            FillTheInside(outsideMesh, false, cut, outsideMeshFill);
+            FillTheInside(cutsMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
 
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
-            FixMeshUVs(insideMeshFill, translatedBounds);
-            FixMeshUVs(outsideMeshFill, translatedBounds);
+            FixMeshUVs(insideMesh, translatedBounds);
 
-            GameObject insideObject;
-            if (cutter.KeepInside)
-                insideObject = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
-            else
-                insideObject = null;
-
-            GameObject insideObjectFill;
-            if (cutter.KeepInside)
-                insideObjectFill = CloneObject(cuttable, cutter, insideMeshFill, "inside fill", matrixTranslator);
-            else
-                insideObjectFill = null;
-
-            GameObject outsideObject = CloneObject(cuttable, cutter, outsideMesh, "outside", matrixTranslator);
-            GameObject outsideObjectFill = CloneObject(cuttable, cutter, outsideMeshFill, "outside fill", matrixTranslator);
-
+            GameObject outsideObject = CloneObject(cuttable, cutter, mesh, "outside", matrixTranslator);
+            GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
+            outsideObject.transform.SetParent(cuttable.transform, false);
+            insideObjectFill.transform.SetParent(cuttable.transform, false);
 
             if (cutter.Material != null)
             {
                 Material m = new Material(cutter.Material);
-                if (cutter.KeepInside)
-                    insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
-
-                outsideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
+                insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
             }
 
-            var result = new CutResult(outsideObject, insideObject, outsideObjectFill, insideObjectFill);
+            return new CutResult();
 
-            // reparent to base object
-            foreach (var subobject in result)
-            {
-                subobject.transform.SetParent(cuttable.transform, false);
-            }
-
-            if (cutter.KeepInside)
-                insideObjectFill.transform.SetParent(insideObject.transform);
-
-            outsideObjectFill.transform.SetParent(outsideObject.transform);
-
-            return result;
         }
 
         private static GameObject CloneObject(CuttableObject baseObject, CutterBase cutter, VertexMesh submesh, string name, MatrixTranslator matrixTranslator, bool isSeperateObject = false)
@@ -106,66 +104,6 @@ namespace SealTheSlice
             return submeshObject;
         }
 
-        public static void SliceMesh(ref VertexMesh mesh, Plane plane)
-        {
-            List<Triangle> trianglesToRemove = new List<Triangle>();
-            List<Triangle> trianglesToAdd = new List<Triangle>();
-            foreach (var triangle in mesh.Triangles)
-            {
-                VertexData vertexA = triangle.vertexA;
-                VertexData vertexB = triangle.vertexB;
-                VertexData vertexC = triangle.vertexC;
-
-                bool isABSameSide = plane.SameSide(vertexA.position, vertexB.position);
-                bool isBCSameSide = plane.SameSide(vertexB.position, vertexC.position);
-
-                // this tringle is outside this plane, just leave it
-                if (isABSameSide && isBCSameSide)
-                    continue;
-
-                // this tringle cross this plane, need to edit it
-                trianglesToRemove.Add(triangle);
-                VertexData intersectionD;
-                VertexData intersectionE;
-
-                if (isABSameSide)
-                {
-                    intersectionD = mesh.CreateIntersectionVertex(vertexA, vertexC, plane);
-                    intersectionE = mesh.CreateIntersectionVertex(vertexB, vertexC, plane);
-
-                    trianglesToAdd.Add(new Triangle(vertexA, vertexB, intersectionE));
-                    trianglesToAdd.Add(new Triangle(vertexA, intersectionE, intersectionD));
-                    trianglesToAdd.Add(new Triangle(intersectionE, vertexC, intersectionD));
-                }
-                else if (isBCSameSide)
-                {
-                    intersectionD = mesh.CreateIntersectionVertex(vertexB, vertexA, plane);
-                    intersectionE = mesh.CreateIntersectionVertex(vertexC, vertexA, plane);
-
-                    trianglesToAdd.Add(new Triangle(vertexB, vertexC, intersectionE));
-                    trianglesToAdd.Add(new Triangle(vertexB, intersectionE, intersectionD));
-                    trianglesToAdd.Add(new Triangle(intersectionE, vertexA, intersectionD));
-                }
-                else
-                {
-                    intersectionD = mesh.CreateIntersectionVertex(vertexA, vertexB, plane);
-                    intersectionE = mesh.CreateIntersectionVertex(vertexC, vertexB, plane);
-
-                    trianglesToAdd.Add(new Triangle(vertexA, intersectionE, vertexC));
-                    trianglesToAdd.Add(new Triangle(intersectionD, intersectionE, vertexA));
-                    trianglesToAdd.Add(new Triangle(vertexB, intersectionE, intersectionD));
-                }
-            }
-
-            foreach (var triangle in trianglesToRemove)
-            {
-                mesh.RemoveTriangle(triangle);
-            }
-            foreach (var triangle in trianglesToAdd)
-            {
-                mesh.AddTriangle(triangle);
-            }
-        }
 
         private static void Organize(ref List<VertexData> vertices, Vector3 normal)
         {
@@ -328,34 +266,6 @@ namespace SealTheSlice
             }
         }
 
-        private static Vector3 GetHalfwayPoint(List<VertexData> pointsAlongPlane)
-        {
-            if (pointsAlongPlane.Count > 0)
-            {
-                Vector3 firstPoint = pointsAlongPlane[0].position;
-                Vector3 furthestPoint = Vector3.zero;
-                float distance = 0f;
-
-                for (int index = 0; index < pointsAlongPlane.Count; index++)
-                {
-                    Vector3 point = pointsAlongPlane[index].position;
-                    float currentDistance = 0f;
-                    currentDistance = Vector3.Distance(firstPoint, point);
-
-                    if (currentDistance > distance)
-                    {
-                        distance = currentDistance;
-                        furthestPoint = point;
-                    }
-                }
-
-                return Vector3.Lerp(firstPoint, furthestPoint, 0.5f);
-            }
-            else
-            {
-                return Vector3.zero;
-            }
-        }
 
         private static Vector3 ComputeNormal(VertexData a, VertexData b, VertexData c)
         {
@@ -369,69 +279,9 @@ namespace SealTheSlice
         #endregion
 
 
-        public static CutResult SeperateByCut_InsertWithEarClipper(CuttableObject cuttable, CutterBase cutter)
-        {
-            MatrixTranslator matrixTranslator = new MatrixTranslator(cuttable.transform, cutter.transform);
-            VertexMesh mesh = new VertexMesh(cuttable.SharedMesh);
-            matrixTranslator.MoveAround(mesh);
-            Polygon cut = cutter.ToPolygon();
-            cut.Refresh();
-
-            List<Triangle> trianglesSurroundingHole_front = new List<Triangle>();
-            List<Triangle> trianglesSurroundingHole_back = new List<Triangle>();
 
 
-            foreach (var triangle in mesh.Triangles)
-            {
-                if (cut.IsAroundTheShape(triangle) || cut.IsInsideTheShape(triangle))
-                {
-                    if (triangle.Normal.z > 0)
-                        trianglesSurroundingHole_front.Add(triangle);
-                    else if (triangle.Normal.z < 0)
-                        trianglesSurroundingHole_back.Add(triangle);
-                }
-            }
-
-            Polygon frontCut = cut.Copy();
-            Polygon backCut = cut.Copy();
-            backCut.Reverse();
-            EditSide(mesh, frontCut, trianglesSurroundingHole_front);
-            EditSide(mesh, backCut, trianglesSurroundingHole_back);
-
-            VertexMesh cutsMesh = new VertexMesh();
-
-            foreach (var triangle in EarClipper.FillSimplePolygon(frontCut))
-            {
-                cutsMesh.AddTriangle(triangle);
-            }
-            foreach (var triangle in EarClipper.FillSimplePolygon(backCut))
-            {
-                cutsMesh.AddTriangle(triangle);
-            }
-
-            VertexMesh insideMesh = new VertexMesh();
-            FillTheInside(cutsMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
-
-            Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
-            FixMeshUVs(insideMesh, translatedBounds);
-
-            GameObject outsideObject = CloneObject(cuttable, cutter, mesh, "outside", matrixTranslator);
-            GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
-            outsideObject.transform.SetParent(cuttable.transform, false);
-            insideObjectFill.transform.SetParent(cuttable.transform, false);
-
-            if (cutter.Material != null)
-            {
-                Material m = new Material(cutter.Material);
-                insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
-            }
-
-            return new CutResult();
-
-        }
-
-
-        private static void EditSide(VertexMesh mesh, Polygon hole, List<Triangle> trianglesSurroundingHole)
+        private static void InsertCutInFace(VertexMesh mesh, Polygon hole, List<Triangle> trianglesSurroundingHole)
         {
             trianglesSurroundingHole.ForEach(t => mesh.RemoveTriangle(t));
 
@@ -458,7 +308,7 @@ namespace SealTheSlice
             {
                 foreach (var edge in multiNormalEdges)
                 {
-                    if (TryFindIntesectionPoint(edge.a.position, edge.b.position, point.Position, point.nextPoint.Position, out Vector3 intersection))
+                    if (Utilities.TryFindIntersectionPoint(edge.a.position, edge.b.position, point.Position, point.nextPoint.Position, out Vector3 intersection))
                     {
                         VertexData intersectionVertex = new VertexData(-1, intersection, edge.Normal, edge.UV);
                         int holeIndex = hole.points.IndexOf(point);
@@ -504,6 +354,178 @@ namespace SealTheSlice
                     mesh.AddTriangle(trianlge);
                 }
 
+            }
+        }
+
+
+        #region Old (not used) methods
+
+
+        /// <summary>
+        /// cut the shape as planes, one at a time <br/>
+        /// <b>Pros:</b> it's very accurate and can handle any shape <br/>
+        /// <b>Cons:</b> Lag on complex meshes or after few cuts; since it introduces may too many vertices with each cut.
+        /// </summary>
+        public static CutResult SeperateByCut(CuttableObject cuttable, CutterBase cutter)
+        {
+            MatrixTranslator matrixTranslator = new MatrixTranslator(cuttable.transform, cutter.transform);
+            VertexMesh mesh = new VertexMesh(cuttable.SharedMesh);
+            matrixTranslator.MoveAround(mesh);
+            CutShape cut = cutter.GetShape();
+
+            foreach (var plane in cut.planes)
+            {
+                SliceMeshWithPlane(ref mesh, plane.Plane);
+            }
+
+            VertexMesh insideMesh = new VertexMesh();
+            VertexMesh outsideMesh = new VertexMesh();
+            foreach (var triangle in mesh.Triangles)
+            {
+                if (cut.IsInside(triangle))
+                    insideMesh.AddTriangle(triangle);
+                else
+                    outsideMesh.AddTriangle(triangle);
+            }
+
+            VertexMesh insideMeshFill = new VertexMesh();
+            VertexMesh outsideMeshFill = new VertexMesh();
+            FillTheInside(insideMesh, true, cut, insideMeshFill);
+            FillTheInside(outsideMesh, false, cut, outsideMeshFill);
+
+            Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
+            FixMeshUVs(insideMeshFill, translatedBounds);
+            FixMeshUVs(outsideMeshFill, translatedBounds);
+
+            GameObject insideObject;
+            if (cutter.KeepInside)
+                insideObject = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
+            else
+                insideObject = null;
+
+            GameObject insideObjectFill;
+            if (cutter.KeepInside)
+                insideObjectFill = CloneObject(cuttable, cutter, insideMeshFill, "inside fill", matrixTranslator);
+            else
+                insideObjectFill = null;
+
+            GameObject outsideObject = CloneObject(cuttable, cutter, outsideMesh, "outside", matrixTranslator);
+            GameObject outsideObjectFill = CloneObject(cuttable, cutter, outsideMeshFill, "outside fill", matrixTranslator);
+
+
+            if (cutter.Material != null)
+            {
+                Material m = new Material(cutter.Material);
+                if (cutter.KeepInside)
+                    insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
+
+                outsideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
+            }
+
+            var result = new CutResult(outsideObject, insideObject, outsideObjectFill, insideObjectFill);
+
+            // reparent to base object
+            foreach (var subobject in result)
+            {
+                subobject.transform.SetParent(cuttable.transform, false);
+            }
+
+            if (cutter.KeepInside)
+                insideObjectFill.transform.SetParent(insideObject.transform);
+
+            outsideObjectFill.transform.SetParent(outsideObject.transform);
+
+            return result;
+        }
+
+
+        private static void SliceMeshWithPlane(ref VertexMesh mesh, Plane plane)
+        {
+            List<Triangle> trianglesToRemove = new List<Triangle>();
+            List<Triangle> trianglesToAdd = new List<Triangle>();
+            foreach (var triangle in mesh.Triangles)
+            {
+                VertexData vertexA = triangle.vertexA;
+                VertexData vertexB = triangle.vertexB;
+                VertexData vertexC = triangle.vertexC;
+
+                bool isABSameSide = plane.SameSide(vertexA.position, vertexB.position);
+                bool isBCSameSide = plane.SameSide(vertexB.position, vertexC.position);
+
+                // this tringle is outside this plane, just leave it
+                if (isABSameSide && isBCSameSide)
+                    continue;
+
+                // this tringle cross this plane, need to edit it
+                trianglesToRemove.Add(triangle);
+                VertexData intersectionD;
+                VertexData intersectionE;
+
+                if (isABSameSide)
+                {
+                    intersectionD = mesh.CreateIntersectionVertex(vertexA, vertexC, plane);
+                    intersectionE = mesh.CreateIntersectionVertex(vertexB, vertexC, plane);
+
+                    trianglesToAdd.Add(new Triangle(vertexA, vertexB, intersectionE));
+                    trianglesToAdd.Add(new Triangle(vertexA, intersectionE, intersectionD));
+                    trianglesToAdd.Add(new Triangle(intersectionE, vertexC, intersectionD));
+                }
+                else if (isBCSameSide)
+                {
+                    intersectionD = mesh.CreateIntersectionVertex(vertexB, vertexA, plane);
+                    intersectionE = mesh.CreateIntersectionVertex(vertexC, vertexA, plane);
+
+                    trianglesToAdd.Add(new Triangle(vertexB, vertexC, intersectionE));
+                    trianglesToAdd.Add(new Triangle(vertexB, intersectionE, intersectionD));
+                    trianglesToAdd.Add(new Triangle(intersectionE, vertexA, intersectionD));
+                }
+                else
+                {
+                    intersectionD = mesh.CreateIntersectionVertex(vertexA, vertexB, plane);
+                    intersectionE = mesh.CreateIntersectionVertex(vertexC, vertexB, plane);
+
+                    trianglesToAdd.Add(new Triangle(vertexA, intersectionE, vertexC));
+                    trianglesToAdd.Add(new Triangle(intersectionD, intersectionE, vertexA));
+                    trianglesToAdd.Add(new Triangle(vertexB, intersectionE, intersectionD));
+                }
+            }
+
+            foreach (var triangle in trianglesToRemove)
+            {
+                mesh.RemoveTriangle(triangle);
+            }
+            foreach (var triangle in trianglesToAdd)
+            {
+                mesh.AddTriangle(triangle);
+            }
+        }
+
+        private static Vector3 GetHalfwayPoint(List<VertexData> pointsAlongPlane)
+        {
+            if (pointsAlongPlane.Count > 0)
+            {
+                Vector3 firstPoint = pointsAlongPlane[0].position;
+                Vector3 furthestPoint = Vector3.zero;
+                float distance = 0f;
+
+                for (int index = 0; index < pointsAlongPlane.Count; index++)
+                {
+                    Vector3 point = pointsAlongPlane[index].position;
+                    float currentDistance = 0f;
+                    currentDistance = Vector3.Distance(firstPoint, point);
+
+                    if (currentDistance > distance)
+                    {
+                        distance = currentDistance;
+                        furthestPoint = point;
+                    }
+                }
+
+                return Vector3.Lerp(firstPoint, furthestPoint, 0.5f);
+            }
+            else
+            {
+                return Vector3.zero;
             }
         }
 
@@ -566,38 +588,7 @@ namespace SealTheSlice
             return result;
         }
 
-        public static bool TryFindIntesectionPoint(Vector3 p11, Vector3 p12, Vector3 p21, Vector3 p22, out Vector3 intersection)
-        {
-            intersection = Vector3.zero;
-
-
-            Vector3 p = p11;
-            Vector3 r = p12 - p11;
-
-            Vector3 q = p21;
-            Vector3 s = p22 - p21;
-
-            float cross_rs = Cross(r, s);
-
-            float t = Cross(q - p, s) / cross_rs;
-            float u = Cross(q - p, r) / cross_rs;
-
-            if (cross_rs != 0 &&
-                t >= 0 && t <= 1 &&
-                u >= 0 && u <= 1)
-
-            {
-                intersection = p + t * r;
-                return true;
-            }
-            else
-                return false;
-
-            float Cross(Vector2 v, Vector2 w)
-            {
-                return v.x * w.y - v.y * w.x;
-            }
-        }
+        #endregion
 
     }
 }
