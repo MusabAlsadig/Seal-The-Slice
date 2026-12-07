@@ -120,7 +120,7 @@ namespace SealTheSlice
                 for (int i = 0; i < 3; i++)
                 {
 
-                    if (MeshSlicer.TryFindIntesectionPoint(triangle[i].position, triangle[(i + 1) % 3].position, p.Position, p.nextPoint.Position, out _))
+                    if (Utilities.TryFindIntersectionPoint(triangle[i].position, triangle[(i + 1) % 3].position, p.Position, p.nextPoint.Position, out _))
                         return true;
                 }
 
