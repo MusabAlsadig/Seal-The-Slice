@@ -1,5 +1,7 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace SealTheSlice
 {
@@ -58,6 +60,20 @@ namespace SealTheSlice
                     sinTheta * (vectorToRotate.x - centerPoint.x) +
                     cosTheta * (vectorToRotate.y - centerPoint.y) + centerPoint.y
             };
+        }
+
+        public static bool TryRaycastVertexIntoPlane(Plane plane, ref VertexData vertex, Vector3 direction)
+        {
+            Ray ray = new Ray(vertex.position, direction);
+            if (!plane.Raycast(ray, out float distance))
+            {
+                return false;
+            }
+
+            vertex.position += (direction * distance);
+            // TODO Fix Vertex uv
+            //EditUV(vertex);
+            return true;
         }
 
         public static Polygon CreatePolygon(List<Triangle> triangles, out List<Edge> edgesBetweenFaces)
@@ -120,6 +136,16 @@ namespace SealTheSlice
             return new Polygon(vertices);
         }
 
+        
+        public static bool TryFindIntersectionPoint(Point p11, Point p12, Point p21, Point p22, out Vector3 intersection)
+        {
+            return TryFindIntersectionPoint(p11.Position, p12.Position, p21.Position, p22.Position, out intersection);
+        }
+        public static bool TryFindIntersectionPoint(VertexData p11, VertexData p12, VertexData p21, VertexData p22, out Vector3 intersection)
+        {
+            return TryFindIntersectionPoint(p11.position, p12.position, p21.position, p22.position, out intersection);
+        }
+
         public static bool TryFindIntersectionPoint(Vector3 p11, Vector3 p12, Vector3 p21, Vector3 p22, out Vector3 intersection)
         {
             intersection = Vector3.zero;
@@ -136,9 +162,13 @@ namespace SealTheSlice
             float t = Cross(q - p, s) / cross_rs;
             float u = Cross(q - p, r) / cross_rs;
 
+            // t == 0 means intersection is at p12
+            // t == 1 means intersection is at p12
+            // u == 0 means intersection is at p21
+            // u == 1 means intersection is at p22
             if (cross_rs != 0 &&
-                t >= 0 && t <= 1 &&
-                u >= 0 && u <= 1)
+                t > 0 && t < 1 &&
+                u > 0 && u < 1)
 
             {
                 intersection = p + t * r;
@@ -152,6 +182,40 @@ namespace SealTheSlice
                 return v.x * w.y - v.y * w.x;
             }
         }
+
+        public static void Organize(ref List<VertexData> vertices, Vector3 normal)
+        {
+            Vector3 centerPoint = Vector3.zero;
+
+            foreach (var vertex in vertices)
+            {
+                centerPoint += vertex.position;
+            }
+            centerPoint /= vertices.Count;
+
+            // take direction from (the first point to the center) to as starting angle for organizing
+            Vector3 sideDirection = vertices[0].position - centerPoint;
+
+            vertices = vertices.OrderBy(v => Vector3.SignedAngle(sideDirection, v.position - centerPoint, normal)).ToList();
+        }
+
+        public static void OrganizeAndRemoveDuplicates(ref List<VertexData> vertices, Vector3 normal)
+        {
+            Organize(ref vertices, normal);
+
+            // remove duplicates
+            // since they are organized, duplicates will be next to each other
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                int nextIndex = (i + 1) % vertices.Count;
+                if (vertices[i].position == vertices[nextIndex].position)
+                {
+                    vertices.RemoveAt(i + 1);
+                    i--;
+                }
+            }
+        }
+
 
         private static float CalculateArea(List<Vector2> vectors)
         {

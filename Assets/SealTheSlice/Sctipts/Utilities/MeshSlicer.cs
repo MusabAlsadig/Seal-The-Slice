@@ -3,11 +3,66 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace SealTheSlice
 {
     internal static class MeshSlicer
     {
+
+        public static CutResult SeperateByCut_Repolygon(CuttableObject cuttable, CutterBase cutter)
+        {
+            MatrixTranslator matrixTranslator = new MatrixTranslator(cuttable.transform, cutter.transform);
+            VertexMesh mesh = cuttable.VertexMesh;
+            //matrixTranslator.MoveAround(mesh);
+            Polygon cut = cutter.ToPolygon();
+            cut.Refresh();
+
+
+            VertexMesh cuttedMesh = new VertexMesh();
+            foreach (var polygon in cuttable.Polygons)
+            {
+                Polygon basePolygonCopy = polygon.Copy();
+                Polygon cutCopy = cut.Copy();
+
+                if (basePolygonCopy.direction == cutCopy.direction)
+                {
+                    cutCopy.Reverse();
+                }
+
+                if (PolygonMerger.TryMergePolygons(basePolygonCopy, cutCopy, out List<PolyTree> mergedPolygons))
+                {
+                    foreach (var mergedPolygon in mergedPolygons)
+                    {
+                        foreach (var triangle in EarClipper.FillPolygoneTree(mergedPolygon))
+                        {
+                            cuttedMesh.AddTriangle(triangle);
+                        }
+                    }
+                }
+            }
+
+
+            // old code
+            VertexMesh insideMesh = new VertexMesh();
+            //FillTheInside(cutsMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
+
+            Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
+            FixMeshUVs(insideMesh, translatedBounds);
+
+            GameObject outsideObject = CloneObject(cuttable, cutter, cuttedMesh, "outside", matrixTranslator);
+            GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
+            outsideObject.transform.SetParent(cuttable.transform, false);
+            insideObjectFill.transform.SetParent(cuttable.transform, false);
+
+            if (cutter.Material != null)
+            {
+                Material m = new Material(cutter.Material);
+                insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
+            }
+
+            return new CutResult();
+        }
 
         /// <summary>
         /// Cast the cut in both sides of the mesh, then ear clip the hole and add the new triangles to the mesh.<br/>
@@ -105,44 +160,7 @@ namespace SealTheSlice
         }
 
 
-        private static void Organize(ref List<VertexData> vertices, Vector3 normal)
-        {
-            Vector3 centerPoint = Vector3.zero;
-
-            foreach (var vertex in vertices)
-            {
-                centerPoint += vertex.position;
-            }
-            centerPoint /= vertices.Count;
-            vertices = vertices.OrderBy(v => Vector3.SignedAngle(Vector3.forward, v.position - centerPoint, normal)).ToList();
-        }
-
-        private static void Organize(ref List<VertexData> vertices)
-        {
-
-            Vector2 centerPoint = Vector2.zero;
-
-            foreach (var vertex in vertices)
-            {
-                centerPoint += (Vector2)vertex.position;
-            }
-            centerPoint /= vertices.Count;
-            vertices = vertices.OrderByDescending(v => Vector2.SignedAngle(Vector2.right, (Vector2)v.position - centerPoint)).ToList();
-        }
-
-        private static void Organize(ref List<Point> points)
-        {
-
-            Vector2 centerPoint = Vector2.zero;
-
-            foreach (var point in points)
-            {
-                centerPoint += (Vector2)point.Position;
-            }
-            centerPoint /= points.Count;
-            points = points.OrderByDescending(p => Vector2.SignedAngle(Vector2.right, (Vector2)p.Position - centerPoint)).ToList();
-        }
-
+        
 
 
 
@@ -174,7 +192,7 @@ namespace SealTheSlice
                 LimitedPlane plane = pair.Key;
                 List<VertexData> vertices = pair.Value;
 
-                Organize(ref vertices, plane.Plane.normal);
+                Utilities.Organize(ref vertices, plane.Plane.normal);
 
                 GenerateTrianglesForPlane(ref mesh, isPositive, plane.Plane.normal, vertices);
             }

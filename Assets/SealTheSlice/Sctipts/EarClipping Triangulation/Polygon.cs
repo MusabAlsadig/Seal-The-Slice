@@ -44,6 +44,12 @@ namespace SealTheSlice
         public Polygon(List<VertexData> vertices)
         {
             points = vertices.ConvertAll(v => new Point(v));
+            Refresh();
+        }
+
+        public Polygon(List<Point> points)
+        {
+            this.points = points;
             direction = GetPolygonDirection(points);
             RecalculateBounds();
         }
@@ -71,10 +77,16 @@ namespace SealTheSlice
             }
         }
 
+        public void Insert(int index, Point p)
+        {
+            points.Insert(index, p);
+        }
+
         public void Remove(Point p)
         {
             points.Remove(p);
         }
+
 
         public bool IsAroundTheShape(Triangle triangle)
         {
@@ -94,6 +106,11 @@ namespace SealTheSlice
             }
 
             return false;
+        }
+
+        public bool IsWithinBounds(Vector2 position)
+        {
+            return WithinBounds(position);
         }
 
         private bool WithinBounds(Vector2 position)

@@ -1,4 +1,5 @@
-﻿using UnityEditor;
+﻿using System.Collections.Generic;
+using UnityEditor;
 using UnityEngine;
 
 namespace SealTheSlice
@@ -7,10 +8,15 @@ namespace SealTheSlice
     {
         [SerializeField]
         private MeshFilter meshFilter;
+        [SerializeField]
+        private MeshPolygonsHolder meshPolygonsHolder;
 
         public bool BeenCuted { get; private set; }
 
         public Mesh SharedMesh => meshFilter.sharedMesh;
+
+        public VertexMesh VertexMesh => meshPolygonsHolder.VertexMesh;
+        public List<Polygon> Polygons => meshPolygonsHolder.Polygons;
 
         public Bounds OriginalBounds { get; private set; }
 
@@ -19,6 +25,7 @@ namespace SealTheSlice
         protected void OnValidate()
         {
             meshFilter = GetComponent<MeshFilter>();
+            meshPolygonsHolder = GetComponent<MeshPolygonsHolder>();
             OriginalBounds = SharedMesh.bounds;
         }
 
