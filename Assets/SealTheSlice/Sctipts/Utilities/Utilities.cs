@@ -167,8 +167,8 @@ namespace SealTheSlice
             // u == 0 means intersection is at p21
             // u == 1 means intersection is at p22
             if (cross_rs != 0 &&
-                t > 0 && t < 1 &&
-                u > 0 && u < 1)
+                t >= 0 && t <= 1 &&
+                u >= 0 && u <= 1)
 
             {
                 intersection = p + t * r;

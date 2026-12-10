@@ -203,9 +203,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   points:
-  - {x: -0.12515447, y: 0.1323301}
-  - {x: -0.12515444, y: -0.21408008}
-  - {x: 0.7343566, y: -0.0019525402}
+  - {x: -0.6, y: 0}
+  - {x: 0, y: -0.2}
+  - {x: 0, y: 0.2}
   defaultTarget: {fileID: 766108929}
   materialForTheFiller: {fileID: 2100000, guid: fc0c46d0dcdbf1c41a208f80b15d5978, type: 2}
   fadeTime: 3
@@ -510,7 +510,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1426308156}
+  - {fileID: 2002567083}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -570,14 +570,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SealTheSlice.MeshPolygonsHolder
   meshFilter: {fileID: 766108932}
---- !u!21 &1426308156
+--- !u!21 &2002567083
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Lit (Instance) (Instance)
+  m_Name: Lit (Instance) (Instance) (Instance) (Instance)
   m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
