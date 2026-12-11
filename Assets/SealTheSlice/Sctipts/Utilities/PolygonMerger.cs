@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using Sirenix.Utilities;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -23,6 +24,9 @@ namespace SealTheSlice
 
             SortedDictionary<int, List<Point>> basePointsToAdd = new SortedDictionary<int, List<Point>>();
             SortedDictionary<int, List<Point>> cutPointsToAdd = new SortedDictionary<int, List<Point>>();
+
+            List<Point> cutIntersectionPoints = new List<Point>();
+
             // find intersection points
             for (int i = 0; i < basePolygon.PointsCount; i++)
             {
@@ -85,6 +89,8 @@ namespace SealTheSlice
                             else
                                 cutPointsToAdd.Add(j + 1, new List<Point>() { cutIntersectionPoint });
 
+                            cutIntersectionPoints.Add(cutIntersectionPoint);
+
                         }
                         catch (System.Exception e)
                         {
@@ -95,22 +101,26 @@ namespace SealTheSlice
                 }
             }
 
-            // add intersection points
 
-            InsertPoints(ref basePolygon, basePointsToAdd);
-            InsertPoints(ref cutPolygon, cutPointsToAdd);
-
+            
 
             // TODO: cast cut points to the base polygon plane before adding them
             // since they have wrong (z) value and wrong (uv)
 
             // TODO: each point totally covered by the cut should be gone
 
-            // TODO: make sure that intersections on the cut are ordered the same way as the cut (clock wise/counter clock wise)
-            // (this will fix cuttin both left and right side)
             if (haveAtLeastOneIntersection)
             {
-                // trace point starting from base polygon and switching to cut polygon when intersection is found, and vice versa,
+                Vector3 normalForCut = -basePolygon.Normal;
+                Vector3 cutIntersectionsCentroid = Utilities.GetCentroid(cutIntersectionPoints, normalForCut);
+
+
+                // add intersection points
+                InsertPoints(ref basePolygon, basePointsToAdd, basePolygon.Normal, basePolygon.Centeroid);
+                InsertPoints(ref cutPolygon, cutPointsToAdd, normalForCut, cutIntersectionsCentroid);
+
+
+                // trace points starting from base polygon and switching to cut polygon when intersection is found, and vice versa,
                 // repeat until we reach the starting point again, then we have a new polygon
                 // repeat until all points in base polygon are visited, then we have all new polygons
 
@@ -239,7 +249,7 @@ namespace SealTheSlice
             }
         }
 
-        private static void InsertPoints(ref Polygon polygon, SortedDictionary<int, List<Point>> pointsToAdd)
+        private static void InsertPoints(ref Polygon polygon, SortedDictionary<int, List<Point>> pointsToAdd, Vector3 normal, Vector3 centroid)
         {
             int totalOffset = 0;
             foreach (var pair in pointsToAdd)
@@ -250,8 +260,9 @@ namespace SealTheSlice
 
                 // all points remember the point before intersection, so just grab it from anyone
                 Point pointBeforeThisIntersection = pair.Value[0].lastPoint;
-                List<Point> basePointsAtIndex = pair.Value.OrderBy(p => Vector3.Distance(p.Position, pointBeforeThisIntersection.Position)).ToList();
-
+                List<Point> basePointsAtIndex = pair.Value;
+                Utilities.Organize(ref basePointsAtIndex, normal, centroid);
+                
 
                 Point firstIntersection = basePointsAtIndex[0];
                 int count = basePointsAtIndex.Count;

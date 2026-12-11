@@ -15,10 +15,7 @@ namespace SealTheSlice
         {
             get
             {
-                if (polygons == null)
-                {
-                    PullPolygons();
-                }
+                PullPolygons();
                 return polygons;
             }
         }
@@ -66,10 +63,11 @@ namespace SealTheSlice
 
             foreach (var pair in verticesAlongPlanes)
             {
+                Plane plane = pair.Key;
                 List<VertexData> vertices = pair.Value;
                 Vector3 normal = pair.Key.normal;
                 Utilities.OrganizeAndRemoveDuplicates(ref vertices, normal);
-                polygons.Add(new Polygon(vertices));
+                polygons.Add(new Polygon(vertices, plane));
             }
         }
 

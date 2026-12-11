@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using SealTheSlice.Extentions;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -19,9 +20,9 @@ namespace SealTheSlice
                 return PolygonDirection.Coliner;
         }
 
-        public static PolygonDirection GetPolygonDirection(List<Point> Points)
+        public static PolygonDirection GetPolygonDirection(List<Point> Points, out float area)
         {
-            float area = CalculateArea(Points);
+            area = CalculateArea(Points);
 
             if (area < 0)
                 return PolygonDirection.Clockwise;
@@ -42,6 +43,66 @@ namespace SealTheSlice
             center /= vectors.Count;
             return center;
         }
+
+        public static Vector2 GetCentroid(List<Vector2> vectors)
+        {
+            float x = 0;
+            float y = 0;
+            float area = 0;
+
+            int count = vectors.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 current = vectors[i];
+                Vector2 next = vectors[(i + 1) % count];
+
+                float areaWeight = (current.x * next.y - next.x * current.y);
+
+                x += (current.x + next.x) * areaWeight;
+                y += (current.y + next.y) * areaWeight;
+
+                area += areaWeight;
+            }
+
+            area /= 2;
+
+            x /= (6 * area);
+            y /= (6 * area);
+
+            return new Vector2(x, y);
+        }
+
+        public static Vector3 GetCentroid(List<Point> points, Vector3 normal)
+        {
+            Organize(ref points, normal, GetMidPoint(points));
+
+            Vector3 originToCastTo = points[0].Position;
+            Vector3 axis1 = (points[1].Position - originToCastTo).normalized;
+            Vector3 axis2 = Vector3.Cross(normal, axis1);
+
+            List<Vector2> castedVectors = new List<Vector2>();
+            foreach (var point in points)
+            {
+                float x = (point.Position.x - originToCastTo.x) * axis1.x +
+                          (point.Position.y - originToCastTo.y) * axis1.y +
+                          (point.Position.z - originToCastTo.z) * axis1.z;
+
+                float y = (point.Position.x - originToCastTo.x) * axis2.x +
+                          (point.Position.y - originToCastTo.y) * axis2.y +
+                          (point.Position.z - originToCastTo.z) * axis2.z;
+
+                castedVectors.Add(new Vector2(x, y));
+            }
+
+            Vector2 castedCentroid = Utilities.GetCentroid(castedVectors);
+
+            float centroidX = originToCastTo.x + axis1.x * castedCentroid.x + axis2.x * castedCentroid.y;
+            float centroidY = originToCastTo.y + axis1.y * castedCentroid.x + axis2.y * castedCentroid.y;
+            float centroidZ = originToCastTo.z + axis1.z * castedCentroid.x + axis2.z * castedCentroid.y;
+
+            return new Vector3(centroidX, centroidY, centroidZ);
+        }
+        
 
         public static Vector2 Rotate(Vector2 vectorToRotate, Vector2 centerPoint, float angleInDegrees, PolygonDirection direction)
         {
@@ -199,6 +260,14 @@ namespace SealTheSlice
             vertices = vertices.OrderBy(v => Vector3.SignedAngle(sideDirection, v.position - centerPoint, normal)).ToList();
         }
 
+        public static void Organize(ref List<Point> points, Vector3 normal, Vector3 centroid)
+        {
+            Vector3 sideDirection = points[0].Position - centroid;
+
+            points = points.OrderBy(p => Vector3.SignedAngle(sideDirection, p.Position - centroid, normal)).ToList();
+
+        }
+
         public static void OrganizeAndRemoveDuplicates(ref List<VertexData> vertices, Vector3 normal)
         {
             Organize(ref vertices, normal);
@@ -216,6 +285,26 @@ namespace SealTheSlice
             }
         }
 
+        private static Vector3 GetMidPoint(List<Point> points)
+        {
+
+            Vector3 center = Vector3.zero;
+
+            points.ForEach(p => center += p.Position);
+
+            center /= points.Count;
+            return center;
+        }
+
+        private static Vector3 GetMidPoint(List<Vector3> vectors)
+        {
+            Vector3 center = Vector3.zero;
+
+            vectors.ForEach(v => center += v);
+
+            center /= vectors.Count;
+            return center;
+        }
 
         private static float CalculateArea(List<Vector2> vectors)
         {

@@ -17,6 +17,14 @@ namespace SealTheSlice
         private float min_Y;
         private float max_Y;
 
+        private Plane plane;
+
+        private Vector3 centeroid;
+        private float area;
+
+        public Vector3 Centeroid => centeroid;
+        public Vector3 Normal => plane.normal;
+
 
         public Polygon Copy()
         {
@@ -26,6 +34,8 @@ namespace SealTheSlice
             {
                 copy.points.Add(p.Copy());
             }
+
+            copy.plane = plane;
 
             copy.Refresh();
 
@@ -41,6 +51,13 @@ namespace SealTheSlice
             points = new List<Point>();
         }
 
+        public Polygon(List<VertexData> vertices, Plane plane)
+        {
+            points = vertices.ConvertAll(v => new Point(v));
+            this.plane = plane;
+            Refresh();
+
+        }
         public Polygon(List<VertexData> vertices)
         {
             points = vertices.ConvertAll(v => new Point(v));
@@ -50,8 +67,7 @@ namespace SealTheSlice
         public Polygon(List<Point> points)
         {
             this.points = points;
-            direction = GetPolygonDirection(points);
-            RecalculateBounds();
+            Refresh();
         }
 
         public void Reverse()
@@ -63,8 +79,11 @@ namespace SealTheSlice
         public void Refresh()
         {
             RecalculateBounds();
-            direction = GetPolygonDirection(points);
 
+            // also calculate area
+            direction = GetPolygonDirection(points, out area);
+
+            // link points properly
             for (int i = 0; i < points.Count; i++)
             {
                 int lastIndex = i - 1;
@@ -75,6 +94,9 @@ namespace SealTheSlice
                 currentPoint.lastPoint = points[lastIndex];
                 currentPoint.nextPoint = points[(i + 1) % points.Count];
             }
+
+            if (plane != null)
+                centeroid = Utilities.GetCentroid(points, Normal);
         }
 
         public void Insert(int index, Point p)
@@ -112,6 +134,8 @@ namespace SealTheSlice
         {
             return WithinBounds(position);
         }
+
+        
 
         private bool WithinBounds(Vector2 position)
         {
