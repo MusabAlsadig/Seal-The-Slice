@@ -54,6 +54,10 @@ namespace SealTheSlice
             }
         }
 
+        public void RefreashMesh()
+        {
+            meshPolygonsHolder.RefreashMesh();
+        }
 
 
     }

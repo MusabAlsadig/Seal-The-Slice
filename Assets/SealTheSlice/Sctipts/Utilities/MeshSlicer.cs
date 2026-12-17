@@ -13,8 +13,9 @@ namespace SealTheSlice
         public static CutResult SeperateByCut_Repolygon(CuttableObject cuttable, CutterBase cutter)
         {
             MatrixTranslator matrixTranslator = new MatrixTranslator(cuttable.transform, cutter.transform);
+            cuttable.RefreashMesh();
             VertexMesh mesh = cuttable.VertexMesh;
-            //matrixTranslator.MoveAround(mesh);
+            matrixTranslator.MoveAround(mesh);
             Polygon cut = cutter.ToPolygon();
             cut.Refresh();
 
@@ -30,7 +31,7 @@ namespace SealTheSlice
                     cutCopy.Reverse();
                 }
 
-                if (PolygonMerger.TryMergePolygons(basePolygonCopy, cutCopy, out List<PolyTree> mergedPolygons))
+                if (PolygonMerger.TryMergePolygons(basePolygonCopy, cutCopy, out List<PolyTree> mergedPolygons, cutter.GetShape()))
                 {
                     foreach (var mergedPolygon in mergedPolygons)
                     {
@@ -49,6 +50,13 @@ namespace SealTheSlice
 
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
             FixMeshUVs(insideMesh, translatedBounds);
+
+
+            matrixTranslator.ReturnNormal(cuttedMesh);
+            matrixTranslator.ReturnNormal(insideMesh);
+
+            // return original back to normal for future use
+            matrixTranslator.ReturnNormal(mesh);
 
             GameObject outsideObject = CloneObject(cuttable, cutter, cuttedMesh, "outside", matrixTranslator);
             GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
@@ -118,6 +126,10 @@ namespace SealTheSlice
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
             FixMeshUVs(insideMesh, translatedBounds);
 
+
+            matrixTranslator.ReturnNormal(mesh);
+            matrixTranslator.ReturnNormal(insideMesh);
+
             GameObject outsideObject = CloneObject(cuttable, cutter, mesh, "outside", matrixTranslator);
             GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
             outsideObject.transform.SetParent(cuttable.transform, false);
@@ -137,7 +149,6 @@ namespace SealTheSlice
         {
             string undoLable = "Cut " + baseObject.name;
 
-            matrixTranslator.ReturnNormal(submesh);
             Mesh mesh = submesh.ToMesh();
             mesh.RecalculateBounds();
 

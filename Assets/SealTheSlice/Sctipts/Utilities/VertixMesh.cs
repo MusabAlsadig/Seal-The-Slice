@@ -242,7 +242,7 @@ namespace SealTheSlice
 
         public Triangle(Point point)
         {
-            vertexA = point.lastPoint.vertex;
+            vertexA = point.previousPoint.vertex;
             vertexB = point.vertex;
             vertexC = point.nextPoint.vertex;
         }

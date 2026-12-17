@@ -135,7 +135,7 @@ namespace SealTheSlice
                 earVertices.Remove(ear);
                 polygon.Remove(ear);
 
-                UpdatePoint(ear.lastPoint);
+                UpdatePoint(ear.previousPoint);
                 UpdatePoint(ear.nextPoint);
 
 
@@ -328,7 +328,7 @@ namespace SealTheSlice
                 // no need to check thoes three if they are inside themselves;
                 if (p.Position == vertex.Position)
                     continue;
-                if (p.Position == vertex.lastPoint.Position)
+                if (p.Position == vertex.previousPoint.Position)
                     continue;
                 if (p.Position == vertex.nextPoint.Position)
                     continue;
@@ -358,7 +358,7 @@ namespace SealTheSlice
         }
 
         private static bool IsPointInTriangle(Vector3 pt, Point vertex)
-            => IsPointInTriangle(pt, vertex.lastPoint.Position, vertex.Position, vertex.nextPoint.Position);
+            => IsPointInTriangle(pt, vertex.previousPoint.Position, vertex.Position, vertex.nextPoint.Position);
 
         public static bool IsPointInTriangle(Point point, Triangle triangle)
             => IsPointInTriangle(point.Position, triangle.vertexA.position, triangle.vertexB.position, triangle.vertexC.position);

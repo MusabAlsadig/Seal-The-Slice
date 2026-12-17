@@ -11,26 +11,9 @@ namespace SealTheSlice
 
         private List<Polygon> polygons;
         private VertexMesh vertexMesh;
-        public List<Polygon> Polygons
-        {
-            get
-            {
-                PullPolygons();
-                return polygons;
-            }
-        }
+        public List<Polygon> Polygons => polygons;
 
-        public VertexMesh VertexMesh
-        {
-            get
-            {
-                if (vertexMesh == null)
-                {
-                    PullPolygons();
-                }
-                return vertexMesh;
-            }
-        }
+        public VertexMesh VertexMesh => vertexMesh;
 
         protected void OnValidate()
         {
@@ -38,10 +21,19 @@ namespace SealTheSlice
         }
 
         [Button]
+        public void RefreashMesh()
+        {
+            vertexMesh = new VertexMesh(meshFilter.sharedMesh);
+            PullPolygons();
+        }
+
+        [Button]
         private void PullPolygons()
         {
             polygons = new List<Polygon>();
-            vertexMesh = new VertexMesh(meshFilter.sharedMesh);
+
+            if (vertexMesh == null)
+                vertexMesh = new VertexMesh(meshFilter.sharedMesh);
 
             var verticesAlongPlanes = new Dictionary<Plane, List<VertexData>>();
 

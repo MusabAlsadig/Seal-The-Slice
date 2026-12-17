@@ -91,7 +91,7 @@ namespace SealTheSlice
                     lastIndex = points.Count - 1;
 
                 Point currentPoint = points[i];
-                currentPoint.lastPoint = points[lastIndex];
+                currentPoint.previousPoint = points[lastIndex];
                 currentPoint.nextPoint = points[(i + 1) % points.Count];
             }
 

@@ -13,6 +13,12 @@ namespace SealTheSlice
 
         public Plane Plane => plane;
 
+        
+        /// <summary>
+        /// for rounding errors<br/><br/>
+        /// (a number so small it's basically zero) <br/>
+        /// <b>TODO:</b> make this as small as possible
+        /// </summary>
         private const float ErrorTolirance = 0.0001f;
 
         public LimitedPlane(Vector2 a, Vector2 b, PolygonDirection direction)
@@ -20,7 +26,8 @@ namespace SealTheSlice
             pointA = a;
             pointB = b;
 
-            Vector3 normal = Rotate(pointB - pointA, Vector2.zero, 90, direction);
+            //Vector3 normal = Rotate(pointB - pointA, Vector2.zero, 90, direction);
+            Vector3 normal = Vector3.Cross(pointB - pointA, Vector3.back);
             normal.Normalize();
             plane = new Plane(normal, pointA);
         }
@@ -39,8 +46,9 @@ namespace SealTheSlice
             if (!IsWithinRange(point))
                 throw new InvalidOperationException("don't check a plane for a point out side it's limit ");
 
-
-            return Vector3.Dot(plane.normal, point) + plane.distance + ErrorTolirance > 0;
+            point += plane.distance * (Vector2)plane.normal;
+            float dot = Vector3.Dot(plane.normal, point);
+            return dot > ErrorTolirance;
         }
 
         public bool GetSide(Vector3 point)

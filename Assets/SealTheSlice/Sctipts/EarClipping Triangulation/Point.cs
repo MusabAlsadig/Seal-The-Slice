@@ -10,7 +10,7 @@ namespace SealTheSlice
 
         public VertexData vertex;
 
-        public Point lastPoint;
+        public Point previousPoint;
         public Point nextPoint;
 
 
@@ -30,10 +30,10 @@ namespace SealTheSlice
 
         public float GetAngle()
         {
-            Vector3 side1 = lastPoint.Position - Position;
+            Vector3 side1 = previousPoint.Position - Position;
             Vector3 side2 = nextPoint.Position - Position;
 
-            float result = Vector3.SignedAngle(side2, side1, Vector3.forward);
+            float result = Vector3.SignedAngle(side2, side1, vertex.normal);
             return result;
         }
 
@@ -42,8 +42,8 @@ namespace SealTheSlice
         public void PrepareToRemove()
         {
             // re-link neighbours as if this point didn't exist
-            lastPoint.nextPoint = nextPoint;
-            nextPoint.lastPoint = lastPoint;
+            previousPoint.nextPoint = nextPoint;
+            nextPoint.previousPoint = previousPoint;
         }
 
     }

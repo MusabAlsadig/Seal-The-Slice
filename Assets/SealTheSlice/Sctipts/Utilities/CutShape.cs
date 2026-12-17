@@ -45,6 +45,11 @@ namespace SealTheSlice
             return IsPointInside(triangle.GetPointInTheMiddle());
         }
 
+        public bool IsInside(Vector2 point)
+        {
+            return IsPointInside(point);
+        }
+
         /// <summary>
         /// Try get a plane that go through <paramref name="vertex"/>
         /// </summary>
@@ -64,7 +69,15 @@ namespace SealTheSlice
             var planesToCheck = planes.Where(p => p.IsWithinRange(point));
             if (planesToCheck.Count() == 0)
                 return false;
-            return planesToCheck.All(plane => plane.GetSideWithinLimits(point));
+
+            foreach (var plane in planesToCheck)
+            {
+                if (!plane.GetSideWithinLimits(point))
+                    return false;
+                
+            }
+            return true;
+            //return planesToCheck.All(plane => plane.GetSideWithinLimits(point));
         }
 
 

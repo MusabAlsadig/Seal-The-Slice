@@ -10,11 +10,18 @@ namespace SealTheSlice
         /// <summary>
         /// make sure to put copys of polygons in, not originals, because this method will modify the polygons
         /// </summary>
-        public static bool TryMergePolygons(Polygon basePolygon, Polygon cutPolygon, out List<PolyTree> result)
+        public static bool TryMergePolygons(Polygon basePolygon, Polygon cutPolygon, out List<PolyTree> result, CutShape cutShape)
         {
             result = new List<PolyTree>();
 
             CastPolygon(basePolygon, cutPolygon);
+
+            // fix normals
+
+            foreach (Point cutPoint in cutPolygon)
+            {
+                cutPoint.vertex.normal = basePolygon.Normal;
+            }
 
             Polygon basePolygonCopy = basePolygon.Copy();
             Polygon cutPolygonCopy = cutPolygon.Copy();
@@ -47,7 +54,7 @@ namespace SealTheSlice
                         VertexData baseIntersectionVertex = new VertexData(-1, intersection, normal, uv);
                         Point baseIntersectionPoint = new Point(baseIntersectionVertex)
                         {
-                            lastPoint = basePoint,
+                            previousPoint = basePoint,
                             nextPoint = basePoint.nextPoint
                         };
                         //
@@ -60,7 +67,7 @@ namespace SealTheSlice
                         VertexData cutIntersectionVertex = new VertexData(-1, intersection, normal, uv);
                         Point cutIntersectionPoint = new Point(cutIntersectionVertex)
                         {
-                            lastPoint = cutPoint,
+                            previousPoint = cutPoint,
                             nextPoint = cutPoint.nextPoint
                         };
                         //
@@ -107,16 +114,41 @@ namespace SealTheSlice
             // TODO: cast cut points to the base polygon plane before adding them
             // since they have wrong (z) value and wrong (uv)
 
-            // TODO: each point totally covered by the cut should be gone
-
             if (haveAtLeastOneIntersection)
             {
                 Vector3 normalForCut = -basePolygon.Normal;
-                Vector3 cutIntersectionsCentroid = Utilities.GetCentroid(cutIntersectionPoints, normalForCut);
-
+                Vector3 cutIntersectionsCentroid;
 
                 // add intersection points
                 InsertPoints(ref basePolygon, basePointsToAdd, basePolygon.Normal, basePolygon.Centeroid);
+
+                // TODO: Remove base points which are totally inside the cut
+                // currently it's lazy code that need to be improved for more unique cuts
+                for (int i = 0; i < basePolygon.PointsCount; i++)
+                {
+                    Point basePoint = basePolygon.points[i];
+                    if (cutShape.IsInside(basePoint.Position))
+                    {
+                        Point nextBasePoint = basePoint.nextPoint;
+                        Point previousBasePoint = basePoint.previousPoint;
+
+                        previousBasePoint.nextPoint = nextBasePoint;
+                        nextBasePoint.previousPoint = previousBasePoint;
+
+                        basePolygon.Remove(basePoint);
+                        i--;
+                    }
+                }
+
+
+
+                cutIntersectionsCentroid = Utilities.GetCentroid(cutIntersectionPoints, normalForCut);
+                if (cutIntersectionPoints.Count <= 2)
+                {
+                    // for when 2 intersections points have same (x,y) values but different z (this happen on left/right/up/down sides)
+                    // to order them properly, point of refrence must be on the other side from polygon centroid
+                    cutIntersectionsCentroid += cutIntersectionsCentroid - Utilities.GetCentroid(basePolygon.points, basePolygon.Normal);
+                }
                 InsertPoints(ref cutPolygon, cutPointsToAdd, normalForCut, cutIntersectionsCentroid);
 
 
@@ -259,46 +291,54 @@ namespace SealTheSlice
 
 
                 // all points remember the point before intersection, so just grab it from anyone
-                Point pointBeforeThisIntersection = pair.Value[0].lastPoint;
-                List<Point> basePointsAtIndex = pair.Value;
-                Utilities.Organize(ref basePointsAtIndex, normal, centroid);
+                Point pointBeforeThisIntersection = pair.Value[0].previousPoint;
+                List<Point> pointToAddAtIndex = pair.Value;
+                Utilities.Organize(ref pointToAddAtIndex, normal, centroid);
                 
 
-                Point firstIntersection = basePointsAtIndex[0];
-                int count = basePointsAtIndex.Count;
+                Point firstIntersection = pointToAddAtIndex[0];
+                int count = pointToAddAtIndex.Count;
 
                 // need to point to the first intersection manually
-                pointBeforeThisIntersection.nextPoint = basePointsAtIndex[0];
+                pointBeforeThisIntersection.nextPoint = pointToAddAtIndex[0];
                 polygon.Insert(index + totalOffset, firstIntersection);
                 totalOffset++;
 
-                // for intersection count (2+) until (count - 1)
+                // for intersection count (2+) until (just leave the last one)
                 for (int i = 1; i < count - 1; i++)
                 {
-                    Point intersection = basePointsAtIndex[i];
-                    Point lastIntersection = basePointsAtIndex[i];
-                    Point nextIntersection = basePointsAtIndex[i];
+                    Point intersection = pointToAddAtIndex[i];
+                    Point previousIntersection = pointToAddAtIndex[i];
+                    Point nextIntersection = pointToAddAtIndex[i];
 
 
-                    lastIntersection.nextPoint = intersection;
+                    previousIntersection.nextPoint = intersection;
                     intersection.nextPoint = nextIntersection;
 
-                    nextIntersection.lastPoint = intersection;
-                    intersection.lastPoint = lastIntersection;
+                    nextIntersection.previousPoint = intersection;
+                    intersection.previousPoint = previousIntersection;
 
                     polygon.Insert(index + totalOffset, intersection);
 
                     totalOffset++;
                 }
 
+                Point lastIntersection = pointToAddAtIndex[count - 1];
+
+                
                 // need to insert last point manually
                 if (count > 1)
                 {
-                    Point lastIntersection = basePointsAtIndex[count - 1];
-                    basePointsAtIndex[count - 2].nextPoint = lastIntersection;
+                    Point secondToLastIntersection = pointToAddAtIndex[count - 2];
+                    secondToLastIntersection.nextPoint = lastIntersection;
+                    lastIntersection.previousPoint = secondToLastIntersection;
                     polygon.Insert(index + totalOffset, lastIntersection);
                     totalOffset++;
                 }
+
+                // link last intersection to point after intersection
+                Point pointAfterIntersection = lastIntersection.nextPoint;
+                pointAfterIntersection.previousPoint = lastIntersection;
 
             }
         }

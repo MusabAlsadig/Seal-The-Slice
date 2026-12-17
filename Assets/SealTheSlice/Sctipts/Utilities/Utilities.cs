@@ -94,7 +94,17 @@ namespace SealTheSlice
                 castedVectors.Add(new Vector2(x, y));
             }
 
-            Vector2 castedCentroid = Utilities.GetCentroid(castedVectors);
+            Vector2 castedCentroid;
+            if (castedVectors.Count > 3)
+            {
+                // polygons with 4+ vertecies need a special way to calculate centroid
+                castedCentroid = Utilities.GetCentroid(castedVectors);
+            }
+            else
+            {
+                castedCentroid = GetCenter(castedVectors);
+            }
+
 
             float centroidX = originToCastTo.x + axis1.x * castedCentroid.x + axis2.x * castedCentroid.y;
             float centroidY = originToCastTo.y + axis1.y * castedCentroid.x + axis2.y * castedCentroid.y;
@@ -266,6 +276,11 @@ namespace SealTheSlice
 
             points = points.OrderBy(p => Vector3.SignedAngle(sideDirection, p.Position - centroid, normal)).ToList();
 
+            foreach (var point in points)
+            {
+                float angle = Vector3.SignedAngle(sideDirection, point.Position - centroid, normal);
+
+            }
         }
 
         public static void OrganizeAndRemoveDuplicates(ref List<VertexData> vertices, Vector3 normal)

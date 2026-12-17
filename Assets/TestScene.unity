@@ -119,14 +119,15 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!21 &106385943
+--- !u!21 &410678992
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Lit (Instance) (Instance) (Instance) (Instance) (Instance) (Instance)
+  m_Name: Lit (Instance) (Instance) (Instance) (Instance) (Instance) (Instance) (Instance)
+    (Instance)
   m_Shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -344,10 +345,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   points:
-  - {x: -0.81203234, y: -0.3093869}
-  - {x: 0.6110426, y: -0.105993465}
-  - {x: 0.048817478, y: 0.5887304}
-  - {x: -0.8585106, y: 0.17413229}
+  - {x: 0.015532941, y: 0.6294401}
+  - {x: -0.5517762, y: -0.020710647}
+  - {x: 0, y: -0.5569536}
+  - {x: 0.5569539, y: -0.00000011920929}
   defaultTarget: {fileID: 766108929}
   materialForTheFiller: {fileID: 2100000, guid: fc0c46d0dcdbf1c41a208f80b15d5978, type: 2}
   fadeTime: 3
@@ -438,7 +439,7 @@ Transform:
   m_GameObject: {fileID: 477790356}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.077, y: 0, z: -1.28}
+  m_LocalPosition: {x: 0, y: 0, z: -1.28}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -652,7 +653,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 106385943}
+  - {fileID: 410678992}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
