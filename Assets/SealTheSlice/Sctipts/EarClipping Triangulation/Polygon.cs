@@ -27,7 +27,10 @@ namespace SealTheSlice
         public Vector3 Centeroid => centeroid;
         public Vector3 Normal => plane.normal;
 
-
+        public float Min_X => min_X;
+        public float Max_X => max_X;
+        public float Min_Y => min_Y;
+        public float Max_Y => max_Y;
         public Polygon Copy()
         {
             Polygon copy = new Polygon();

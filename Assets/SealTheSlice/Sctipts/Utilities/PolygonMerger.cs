@@ -14,14 +14,27 @@ namespace SealTheSlice
         {
             result = new List<PolyTree>();
 
+            if (IsPolygonOutOfCutBounds(basePolygon, cutPolygon))
+            {
+                // cut can't possibly intersect the polygon, and not part of it
+                // return the polygon normally
+
+                PolyTree polytree = new PolyTree
+                {
+                    shape = basePolygon
+                };
+
+                result.Add(polytree);
+                return true;
+            }
+
             CastPolygon(basePolygon, cutPolygon);
 
-            // fix normals
 
-            foreach (Point cutPoint in cutPolygon)
-            {
-                cutPoint.vertex.normal = basePolygon.Normal;
-            }
+            //foreach (Point cutPoint in cutPolygon)
+            //{
+            //    cutPoint.vertex.normal = basePolygon.Normal;
+            //}
 
             Polygon basePolygonCopy = basePolygon.Copy();
             Polygon cutPolygonCopy = cutPolygon.Copy();
@@ -228,7 +241,10 @@ namespace SealTheSlice
 
             else
             {
-                Debug.Log("Polygons do not intersect and are not inside each other, so they cannot be merged");
+
+                // cut does not intersect the polygon, and not part of it
+                // return the polygon normally
+                
                 PolyTree polytree = new PolyTree
                 {
                     shape = basePolygonCopy
@@ -238,6 +254,15 @@ namespace SealTheSlice
                 return true;
             }
 
+        }
+
+        private static bool IsPolygonOutOfCutBounds(Polygon basePolygon, Polygon cutPolygon)
+        {
+            bool isPolygonBelowCut = basePolygon.Max_Y < cutPolygon.Min_Y;
+            bool isPolygonAboveCut = basePolygon.Min_Y > cutPolygon.Max_Y;
+            bool isPolygonLeftToCut = basePolygon.Max_X < cutPolygon.Min_X;
+            bool isPolygonRightToCut = basePolygon.Min_X > cutPolygon.Max_X;
+            return isPolygonAboveCut || isPolygonBelowCut || isPolygonLeftToCut || isPolygonRightToCut;
         }
 
         private static bool IsInsideTheCut(CutShape cutShape, Polygon basePolygon)

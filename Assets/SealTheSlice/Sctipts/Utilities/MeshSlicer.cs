@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace SealTheSlice
 {
@@ -12,17 +13,30 @@ namespace SealTheSlice
 
         public static CutResult SeperateByCut_Repolygon(CuttableObject cuttable, CutterBase cutter)
         {
+            Stopwatch stopwatch = new Stopwatch();
+            stopwatch.Start();
             MatrixTranslator matrixTranslator = new MatrixTranslator(cuttable.transform, cutter.transform);
             cuttable.RefreashMesh();
             VertexMesh mesh = cuttable.VertexMesh;
             matrixTranslator.MoveAround(mesh);
             Polygon cut = cutter.ToPolygon();
 
+            Debug.Log("time to prepare polygons \n" + stopwatch.Elapsed);
+            stopwatch.Restart();
+
+            foreach (var polygon in cuttable.Polygons)
+            {
+                polygon.RemakePlane();
+            }
+
+            Debug.Log("time to remake planes \n" + stopwatch.Elapsed);
+            stopwatch.Restart();
+
 
             VertexMesh cuttedMesh = new VertexMesh();
             foreach (var polygon in cuttable.Polygons)
             {
-                polygon.RemakePlane();
+
                 Polygon basePolygonCopy = polygon.Copy();
                 Polygon cutCopy = cut.Copy();
 
@@ -31,8 +45,11 @@ namespace SealTheSlice
                     cutCopy.Reverse();
                 }
 
+
+
                 if (PolygonMerger.TryMergePolygons(basePolygonCopy, cutCopy, out List<PolyTree> mergedPolygons, cutter.GetShape()))
                 {
+
                     foreach (var mergedPolygon in mergedPolygons)
                     {
                         foreach (var triangle in EarClipper.FillPolygoneTree(mergedPolygon))
@@ -44,6 +61,8 @@ namespace SealTheSlice
             }
 
 
+            Debug.Log("time to cut the mesh \n" + stopwatch.Elapsed);
+            stopwatch.Restart();
             // old code
             VertexMesh insideMesh = new VertexMesh();
             //FillTheInside(cutsMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
@@ -69,6 +88,7 @@ namespace SealTheSlice
                 insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
             }
 
+            Debug.Log("time for finishing up \n" + stopwatch.Elapsed);
             return new CutResult();
         }
 
