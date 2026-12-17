@@ -159,6 +159,19 @@ namespace SealTheSlice
             convexVertices.Clear();
             earVertices.Clear();
 
+            polygon.RelinkPoints();
+
+
+            // need to check for reflex points before checking for other types
+            // since reflex points will be used to determine ears
+            for (int i = 0; i < polygon.PointsCount; i++)
+            {
+                Point currentPoint = polygon[i];
+
+                if (IsReflex(currentPoint.GetAngle()))
+                    ChangeGroup(currentPoint, PointType.Reflex);
+            }
+
             for (int i = 0; i < polygon.points.Count; i++)
             {
                 Point currentPoint = polygon[i];
@@ -184,7 +197,7 @@ namespace SealTheSlice
                 float sign = Sign(point.Position, point.nextPoint.Position, rightMostInnerPoint.Position);
 
                 // ignore edges facing outward
-                if (IsReflex(sign))
+                if (IsFacingOutward(sign))
                     continue;
 
                 if (polygon.direction == PolygonDirection.CounterClockwise)
@@ -309,15 +322,18 @@ namespace SealTheSlice
             point.pointType = newType;
         }
 
+        private static bool IsFacingOutward(float sign)
+        {
+            if (polygon.direction == PolygonDirection.CounterClockwise)
+                return sign < 0;
+            else if (polygon.direction == PolygonDirection.Clockwise)
+                return sign > 0;
+            else
+                return sign == 0;
+        }
+
         private static bool IsReflex(float angle)
         {
-            //if (polygon.direction == PolygonDirection.CounterClockwise)
-            //    return angle < 0;
-            //else if (polygon.direction == PolygonDirection.Clockwise)
-            //    return angle > 0;
-            //else
-            //    return angle == 0;
-
             return angle < 0;
         }
 
