@@ -17,7 +17,8 @@ namespace SealTheSlice
 
 
         /// <summary>
-        /// fill a polygon with children and grandchildren....etc
+        /// fill a polygon with children and grandchildren....etc<br/>
+        /// <b>Note:</b> polygon vertices must have currect normals
         /// </summary>
         /// <param name="rootShape"></param>
         /// <returns></returns>
@@ -85,7 +86,6 @@ namespace SealTheSlice
         public static List<Triangle> FillSimplePolygon(Polygon p)
         {
             Initialize(p);
-            RefreshPolygon();
             return TriangulatePolygon();
         }
 
@@ -122,6 +122,7 @@ namespace SealTheSlice
                 catch
                 {
                     ear = null;
+                    Debug.LogError("no ear found");
                 }
 
                 Triangle Triangle = new Triangle(ear);
@@ -157,26 +158,6 @@ namespace SealTheSlice
             reflexVertices.Clear();
             convexVertices.Clear();
             earVertices.Clear();
-            for (int i = 0; i < polygon.PointsCount; i++)
-            {
-                int lastIndex = i - 1;
-                if (lastIndex < 0)
-                    lastIndex = polygon.PointsCount - 1;
-
-                Point lastPoint = polygon[lastIndex];
-                Point currentPoint = polygon[i];
-                Point nextPoint = polygon[(i + 1) % polygon.PointsCount];
-
-                currentPoint.lastPoint = lastPoint;
-                currentPoint.nextPoint = nextPoint;
-
-
-                if (IsReflex(currentPoint.GetAngle()))
-                {
-                    ChangeGroup(currentPoint, PointType.Reflex);
-                }
-            }
-
 
             for (int i = 0; i < polygon.points.Count; i++)
             {
@@ -330,12 +311,14 @@ namespace SealTheSlice
 
         private static bool IsReflex(float angle)
         {
-            if (polygon.direction == PolygonDirection.CounterClockwise)
-                return angle < 0;
-            else if (polygon.direction == PolygonDirection.Clockwise)
-                return angle > 0;
-            else
-                return angle == 0;
+            //if (polygon.direction == PolygonDirection.CounterClockwise)
+            //    return angle < 0;
+            //else if (polygon.direction == PolygonDirection.Clockwise)
+            //    return angle > 0;
+            //else
+            //    return angle == 0;
+
+            return angle < 0;
         }
 
         private static bool IsEar(Point vertex)
