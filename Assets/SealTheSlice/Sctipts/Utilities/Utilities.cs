@@ -20,9 +20,9 @@ namespace SealTheSlice
                 return PolygonDirection.Coliner;
         }
 
-        public static PolygonDirection GetPolygonDirection(List<Point> Points, out float area)
+        public static PolygonDirection GetPolygonDirection(List<Point> Points)
         {
-            area = CalculateArea(Points);
+            float area = CalculateArea(Points);
 
             if (area < 0)
                 return PolygonDirection.Clockwise;
@@ -142,6 +142,7 @@ namespace SealTheSlice
             }
 
             vertex.position += (direction * distance);
+            vertex.normal = plane.normal;
             // TODO Fix Vertex uv
             //EditUV(vertex);
             return true;
@@ -208,16 +209,16 @@ namespace SealTheSlice
         }
 
         
-        public static bool TryFindIntersectionPoint(Point p11, Point p12, Point p21, Point p22, out Vector3 intersection)
+        public static bool TryFindIntersectionPoint(Point p11, Point p12, Point p21, Point p22, out Vector3 intersection, bool ignoreIntersectionsAtPoints = false)
         {
-            return TryFindIntersectionPoint(p11.Position, p12.Position, p21.Position, p22.Position, out intersection);
+            return TryFindIntersectionPoint(p11.Position, p12.Position, p21.Position, p22.Position, out intersection, ignoreIntersectionsAtPoints);
         }
-        public static bool TryFindIntersectionPoint(VertexData p11, VertexData p12, VertexData p21, VertexData p22, out Vector3 intersection)
+        public static bool TryFindIntersectionPoint(VertexData p11, VertexData p12, VertexData p21, VertexData p22, out Vector3 intersection, bool ignoreIntersectionsAtPoints = false)
         {
-            return TryFindIntersectionPoint(p11.position, p12.position, p21.position, p22.position, out intersection);
+            return TryFindIntersectionPoint(p11.position, p12.position, p21.position, p22.position, out intersection, ignoreIntersectionsAtPoints);
         }
 
-        public static bool TryFindIntersectionPoint(Vector3 p11, Vector3 p12, Vector3 p21, Vector3 p22, out Vector3 intersection)
+        public static bool TryFindIntersectionPoint(Vector3 p11, Vector3 p12, Vector3 p21, Vector3 p22, out Vector3 intersection, bool ignoreIntersectionsAtPoints = false)
         {
             intersection = Vector3.zero;
 
@@ -237,9 +238,20 @@ namespace SealTheSlice
             // t == 1 means intersection is at p12
             // u == 0 means intersection is at p21
             // u == 1 means intersection is at p22
-            if (cross_rs != 0 &&
-                t >= 0 && t <= 1 &&
-                u >= 0 && u <= 1)
+            bool isWithinLine_T;
+            bool isWithinLine_U;
+            if (ignoreIntersectionsAtPoints) 
+            {
+                isWithinLine_T = t > 0 && t < 1;
+                isWithinLine_U = u > 0 && u < 1;
+            }
+            else
+            {
+                isWithinLine_T = t >= 0 && t <= 1;
+                isWithinLine_U = u >= 0 && u <= 1;
+            }
+
+            if (cross_rs != 0 && isWithinLine_T && isWithinLine_U)
 
             {
                 intersection = p + t * r;

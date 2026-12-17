@@ -5,6 +5,9 @@ using static SealTheSlice.Utilities;
 
 namespace SealTheSlice
 {
+    /// <summary>
+    /// should be turned into planer polygon
+    /// </summary>
     [System.Serializable]
     public class Polygon : IEnumerable<Point>
     {
@@ -20,7 +23,6 @@ namespace SealTheSlice
         private Plane plane;
 
         private Vector3 centeroid;
-        private float area;
 
         public Vector3 Centeroid => centeroid;
         public Vector3 Normal => plane.normal;
@@ -70,6 +72,12 @@ namespace SealTheSlice
             Refresh();
         }
 
+        public void RemakePlane()
+        {
+            Point firstPoint = points[0];
+            plane = new Plane(firstPoint.vertex.normal, firstPoint.Position);
+        }
+
         public void Reverse()
         {
             points.Reverse();
@@ -81,9 +89,16 @@ namespace SealTheSlice
             RecalculateBounds();
 
             // also calculate area
-            direction = GetPolygonDirection(points, out area);
+            direction = GetPolygonDirection(points);
 
-            // link points properly
+            RelinkPoints();
+
+            if (plane != null)
+                centeroid = Utilities.GetCentroid(points, Normal);
+        }
+
+        public void RelinkPoints()
+        {
             for (int i = 0; i < points.Count; i++)
             {
                 int lastIndex = i - 1;
@@ -94,9 +109,6 @@ namespace SealTheSlice
                 currentPoint.previousPoint = points[lastIndex];
                 currentPoint.nextPoint = points[(i + 1) % points.Count];
             }
-
-            if (plane != null)
-                centeroid = Utilities.GetCentroid(points, Normal);
         }
 
         public void Insert(int index, Point p)

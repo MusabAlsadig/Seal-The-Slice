@@ -43,7 +43,7 @@ namespace SealTheSlice
                 {
                     Point cutPoint = cutPolygon[j];
 
-                    bool intersectionFound = Utilities.TryFindIntersectionPoint(basePoint, basePoint.nextPoint, cutPoint, cutPoint.nextPoint, out Vector3 intersection);
+                    bool intersectionFound = Utilities.TryFindIntersectionPoint(basePoint, basePoint.nextPoint, cutPoint, cutPoint.nextPoint, out Vector3 intersection, true);
 
                     if (intersectionFound)
                     {
@@ -51,29 +51,21 @@ namespace SealTheSlice
                         Vector3 normal = basePoint.vertex.normal; // all points share the same normal, so we can use any point's normal
                         Vector2 uv = CalculateUV(basePoint.vertex, basePoint.nextPoint.vertex, intersection);
 
+                        // asigne points before and after intersection to all points,
+                        // later they will link to each other properly
                         VertexData baseIntersectionVertex = new VertexData(-1, intersection, normal, uv);
                         Point baseIntersectionPoint = new Point(baseIntersectionVertex)
                         {
                             previousPoint = basePoint,
                             nextPoint = basePoint.nextPoint
                         };
-                        //
-                        //basePoint.nextPoint.lastPoint = baseIntersectionPoint;
-                        //basePoint.nextPoint = baseIntersectionPoint;
-                        //
-                        //
-                        //// this is needed, since when (i) increases, (j) will reset back to 0,
-                        //// and will check thoes intersections as if they are from the base cut
+
                         VertexData cutIntersectionVertex = new VertexData(-1, intersection, normal, uv);
                         Point cutIntersectionPoint = new Point(cutIntersectionVertex)
                         {
                             previousPoint = cutPoint,
                             nextPoint = cutPoint.nextPoint
                         };
-                        //
-                        //cutPoint.nextPoint.lastPoint = cutIntersectionPoint;
-                        //cutPoint.nextPoint = cutIntersectionPoint;
-
 
                         try
                         {
@@ -160,7 +152,7 @@ namespace SealTheSlice
 
                 Polygon currentPolygon = basePolygon;
 
-                Point startPoint = basePolygon.FirstOrDefault(p => !intersectionPoints.ContainsKey(p.Position));
+                Point startPoint = GetStartingPoint(intersectionPoints, basePolygon);
                 Point currentPoint = startPoint;
 
                 float counter = 0; // counter to prevent infinite loop
@@ -205,7 +197,7 @@ namespace SealTheSlice
                         result.Add(polytree);
                         mergedPoints = new List<Point>();
 
-                        startPoint = basePolygon.FirstOrDefault(p => !intersectionPoints.ContainsKey(p.Position));
+                        startPoint = GetStartingPoint(intersectionPoints, basePolygon);
 
                         currentPolygon = basePolygon;
                         currentPoint = startPoint;
@@ -215,7 +207,7 @@ namespace SealTheSlice
                 return true;
             }
 
-            else if (IsPolygonInsideTheOther(basePolygonCopy, cutPolygonCopy))
+            else if (IsInsideTheCut(cutShape, basePolygonCopy))
             {
                 // cut polygon totally cover base polygon, so nothing will be left
                 return false;
@@ -246,6 +238,11 @@ namespace SealTheSlice
                 return true;
             }
 
+        }
+
+        private static bool IsInsideTheCut(CutShape cutShape, Polygon basePolygon)
+        {
+            return basePolygon.points.All(point => cutShape.IsInside(point.Position));
         }
 
         private static bool IsPolygonInsideTheOther(Polygon innerPolygon, Polygon outer)
@@ -279,6 +276,14 @@ namespace SealTheSlice
                 Utilities.TryRaycastVertexIntoPlane(basePlane, ref point.vertex, Vector3.forward);
                 Utilities.TryRaycastVertexIntoPlane(basePlane, ref point.vertex, Vector3.back);
             }
+        }
+
+
+        private static Point GetStartingPoint(Dictionary<Vector3, IntersectionPoint> intersections, Polygon basePolygon)
+        {
+            Point notIntersectionPoint = basePolygon.FirstOrDefault(p => !intersections.ContainsKey(p.Position));
+            //Point notIntersectionPoint = basePolygon.FirstOrDefault(item => !intersections.Any(intersection => intersection.position != item.Position));
+            return notIntersectionPoint;
         }
 
         private static void InsertPoints(ref Polygon polygon, SortedDictionary<int, List<Point>> pointsToAdd, Vector3 normal, Vector3 centroid)

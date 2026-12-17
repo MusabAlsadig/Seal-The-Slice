@@ -17,12 +17,12 @@ namespace SealTheSlice
             VertexMesh mesh = cuttable.VertexMesh;
             matrixTranslator.MoveAround(mesh);
             Polygon cut = cutter.ToPolygon();
-            cut.Refresh();
 
 
             VertexMesh cuttedMesh = new VertexMesh();
             foreach (var polygon in cuttable.Polygons)
             {
+                polygon.RemakePlane();
                 Polygon basePolygonCopy = polygon.Copy();
                 Polygon cutCopy = cut.Copy();
 
