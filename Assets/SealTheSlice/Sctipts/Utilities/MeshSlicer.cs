@@ -65,7 +65,7 @@ namespace SealTheSlice
             stopwatch.Restart();
             // old code
             VertexMesh insideMesh = new VertexMesh();
-            //FillTheInside(cutsMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
+            FillTheInside(cuttedMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
 
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
             FixMeshUVs(insideMesh, translatedBounds);
