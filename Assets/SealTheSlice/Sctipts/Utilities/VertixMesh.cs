@@ -341,7 +341,7 @@ namespace SealTheSlice
 
         private void EditUV(VertexData raycastedVertex)
         {
-            float totalwight = 0;
+            float totalwright = 0;
             for (int i = 0; i < 3; i++)
             {
                 VertexData vertex = this[i];
@@ -349,11 +349,11 @@ namespace SealTheSlice
 
                 raycastedVertex.uv += vertex.uv * distance;
                 raycastedVertex.normal += vertex.normal * distance;
-                totalwight += distance;
+                totalwright += distance;
             }
 
-            raycastedVertex.uv /= totalwight;
-            raycastedVertex.normal /= totalwight;
+            raycastedVertex.uv /= totalwright;
+            raycastedVertex.normal /= totalwright;
         }
 
         public Vector3[] ToArray()

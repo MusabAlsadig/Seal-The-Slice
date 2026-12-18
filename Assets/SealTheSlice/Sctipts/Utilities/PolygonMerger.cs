@@ -31,11 +31,6 @@ namespace SealTheSlice
             CastPolygon(basePolygon, cutPolygon);
 
 
-            //foreach (Point cutPoint in cutPolygon)
-            //{
-            //    cutPoint.vertex.normal = basePolygon.Normal;
-            //}
-
             Polygon basePolygonCopy = basePolygon.Copy();
             Polygon cutPolygonCopy = cutPolygon.Copy();
 
@@ -114,10 +109,7 @@ namespace SealTheSlice
             }
 
 
-            
 
-            // TODO: cast cut points to the base polygon plane before adding them
-            // since they have wrong (z) value and wrong (uv)
 
             if (haveAtLeastOneIntersection)
             {
@@ -127,8 +119,7 @@ namespace SealTheSlice
                 // add intersection points
                 InsertPoints(ref basePolygon, basePointsToAdd, basePolygon.Normal, basePolygon.Centeroid);
 
-                // TODO: Remove base points which are totally inside the cut
-                // currently it's lazy code that need to be improved for more unique cuts
+                // Remove base points which are totally inside the cut
                 for (int i = 0; i < basePolygon.PointsCount; i++)
                 {
                     Point basePoint = basePolygon.points[i];
@@ -295,11 +286,16 @@ namespace SealTheSlice
 
         private static void CastPolygon(Polygon basePolygon, Polygon polygonToCast)
         {
-            Plane basePlane = new Plane(basePolygon.points[0].vertex.normal, basePolygon[0].Position);
+            Plane basePlane = basePolygon.Plane;
             foreach (var point in polygonToCast)
             {
-                Utilities.TryRaycastVertexIntoPlane(basePlane, ref point.vertex, Vector3.forward);
-                Utilities.TryRaycastVertexIntoPlane(basePlane, ref point.vertex, Vector3.back);
+                bool isCasted = Utilities.TryRaycastVertexIntoPlane(basePlane, ref point.vertex, Vector3.forward) ||
+                                Utilities.TryRaycastVertexIntoPlane(basePlane, ref point.vertex, Vector3.back);
+                
+                if (isCasted)
+                {
+                    point.vertex.uv = basePolygon.GetUVFor(point.vertex);
+                }
             }
         }
 

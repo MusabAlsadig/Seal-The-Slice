@@ -31,6 +31,8 @@ namespace SealTheSlice
         public float Max_X => max_X;
         public float Min_Y => min_Y;
         public float Max_Y => max_Y;
+
+        public Plane Plane => plane;
         public Polygon Copy()
         {
             Polygon copy = new Polygon();
@@ -124,6 +126,21 @@ namespace SealTheSlice
             points.Remove(p);
         }
 
+        public Vector2 GetUVFor(VertexData castedVertex)
+        {
+            Vector2 uv = Vector2.zero;
+            float totalweight = 0;
+            foreach (var point in points)
+            {
+                float distance = Vector3.Distance(castedVertex.position, point.Position);
+                uv += point.vertex.uv * distance;
+
+                totalweight += distance;
+            }
+
+            uv /= totalweight;
+            return uv;
+        }
 
         public bool IsAroundTheShape(Triangle triangle)
         {
