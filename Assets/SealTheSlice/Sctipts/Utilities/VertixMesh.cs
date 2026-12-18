@@ -9,8 +9,12 @@ namespace SealTheSlice
         private List<VertexData> vertices = new List<VertexData>();
         private List<Triangle> triangles = new List<Triangle>();
 
+        private List<List<Triangle>> subMeshTriangles = new List<List<Triangle>>();
+
         public List<VertexData> Vertices => vertices;
         public List<Triangle> Triangles => triangles;
+
+        public List<List<Triangle>> SubMeshTriangles => subMeshTriangles;
         public VertexMesh()
         {
             // nothing
@@ -49,21 +53,7 @@ namespace SealTheSlice
 
         public void AddTriangle(Triangle triangle)
         {
-
-            if (TryFind(triangle.vertexA, out VertexData vertexA))
-                triangle.vertexA = vertexA;
-            else
-                vertices.Add(triangle.vertexA);
-
-            if (TryFind(triangle.vertexB, out VertexData vertexB))
-                triangle.vertexB = vertexB;
-            else
-                vertices.Add(triangle.vertexB);
-
-            if (TryFind(triangle.vertexC, out VertexData vertexC))
-                triangle.vertexC = vertexC;
-            else
-                vertices.Add(triangle.vertexC);
+            LinkTriangle(ref triangle);
 
             triangles.Add(triangle);
         }
@@ -73,7 +63,16 @@ namespace SealTheSlice
             triangles.Remove(triangle);
         }
 
+        public void AddSubMesh(List<Triangle> subMesh)
+        {
+            for (int i = 0; i < subMesh.Count; i++)
+            {
+                Triangle triangle = subMesh[i];
+                LinkTriangle(ref triangle);
+            }
 
+            subMeshTriangles.Add(subMesh);
+        }
 
         public VertexData CreateIntersectionVertex(VertexData vertexA, VertexData vertexB, Plane plane)
         {
@@ -129,12 +128,49 @@ namespace SealTheSlice
             mesh.vertices = positions;
             mesh.normals = normals;
             mesh.uv = uv;
-            mesh.triangles = trianglesList.ToArray();
+
+            if (subMeshTriangles.Count == 0)
+                mesh.triangles = trianglesList.ToArray();
+            else
+            {
+                mesh.subMeshCount = subMeshTriangles.Count + 1;
+                mesh.SetIndices(trianglesList, MeshTopology.Triangles, 0);
+
+                for (int i = 0; i < subMeshTriangles.Count; i++)
+                {
+                    List<Triangle> subMesh = subMeshTriangles[i];
+                    trianglesList.Clear();
+
+                    foreach (var triangle in subMesh)
+                    {
+                        trianglesList.Add(triangle.vertexA.index);
+                        trianglesList.Add(triangle.vertexB.index);
+                        trianglesList.Add(triangle.vertexC.index);
+                    }
+                    mesh.SetIndices(trianglesList, MeshTopology.Triangles, i + 1);
+                }
+            }
 
             return mesh;
         }
 
+        private void LinkTriangle(ref Triangle triangle)
+        {
+            if (TryFind(triangle.vertexA, out VertexData vertexA))
+                triangle.vertexA = vertexA;
+            else
+                vertices.Add(triangle.vertexA);
 
+            if (TryFind(triangle.vertexB, out VertexData vertexB))
+                triangle.vertexB = vertexB;
+            else
+                vertices.Add(triangle.vertexB);
+
+            if (TryFind(triangle.vertexC, out VertexData vertexC))
+                triangle.vertexC = vertexC;
+            else
+                vertices.Add(triangle.vertexC);
+        }
 
         private Vector3 GetHalfwayPoint(List<VertexData> pointsAlongPlane)
         {

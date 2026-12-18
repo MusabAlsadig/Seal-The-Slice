@@ -64,28 +64,37 @@ namespace SealTheSlice
             Debug.Log("time to cut the mesh \n" + stopwatch.Elapsed);
             stopwatch.Restart();
             // old code
-            VertexMesh insideMesh = new VertexMesh();
-            FillTheInside(cuttedMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
+            //VertexMesh insideMesh = new VertexMesh();
+            //FillTheInside(cuttedMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
+            FillTheInside(cuttedMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape());
 
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
-            FixMeshUVs(insideMesh, translatedBounds);
+            List<VertexData> innerVertices = new List<VertexData>();
+
+            foreach (var triangle in cuttedMesh.SubMeshTriangles[0])
+            {
+                innerVertices.Add(triangle.vertexA);
+                innerVertices.Add(triangle.vertexB);
+                innerVertices.Add(triangle.vertexC);
+            }
+            FixMeshUVs(innerVertices, translatedBounds);
 
 
             matrixTranslator.ReturnNormal(cuttedMesh);
-            matrixTranslator.ReturnNormal(insideMesh);
+            //matrixTranslator.ReturnNormal(insideMesh);
 
             // return original back to normal for future use
             matrixTranslator.ReturnNormal(mesh);
 
-            GameObject outsideObject = CloneObject(cuttable, cutter, cuttedMesh, "outside", matrixTranslator);
-            GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
+            GameObject outsideObject = CloneObject(cuttable, cuttedMesh, "outside", false, cutter.Material);
+            //GameObject insideObjectFill = CloneObject(cuttable, insideMesh, "inside");
             outsideObject.transform.SetParent(cuttable.transform, false);
-            insideObjectFill.transform.SetParent(cuttable.transform, false);
+            //insideObjectFill.transform.SetParent(cuttable.transform, false);
 
             if (cutter.Material != null)
             {
                 Material m = new Material(cutter.Material);
-                insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
+              //  insideObjectFill.AddComponent<CutFillEffect>().Setup(cutter.FadeTime, m);
             }
 
             Debug.Log("time for finishing up \n" + stopwatch.Elapsed);
@@ -144,14 +153,14 @@ namespace SealTheSlice
             FillTheInside(cutsMesh, cut.direction == PolygonDirection.Clockwise, cutter.GetShape(), insideMesh);
 
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
-            FixMeshUVs(insideMesh, translatedBounds);
+            FixMeshUVs(insideMesh.Vertices, translatedBounds);
 
 
             matrixTranslator.ReturnNormal(mesh);
             matrixTranslator.ReturnNormal(insideMesh);
 
-            GameObject outsideObject = CloneObject(cuttable, cutter, mesh, "outside", matrixTranslator);
-            GameObject insideObjectFill = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
+            GameObject outsideObject = CloneObject(cuttable, mesh, "outside");
+            GameObject insideObjectFill = CloneObject(cuttable, insideMesh, "inside");
             outsideObject.transform.SetParent(cuttable.transform, false);
             insideObjectFill.transform.SetParent(cuttable.transform, false);
 
@@ -165,7 +174,7 @@ namespace SealTheSlice
 
         }
 
-        private static GameObject CloneObject(CuttableObject baseObject, CutterBase cutter, VertexMesh submesh, string name, MatrixTranslator matrixTranslator, bool isSeperateObject = false)
+        private static GameObject CloneObject(CuttableObject baseObject, VertexMesh submesh, string name, bool isSeperateObject = false, Material extraMaterial = null)
         {
             string undoLable = "Cut " + baseObject.name;
 
@@ -180,7 +189,15 @@ namespace SealTheSlice
             meshCollider.sharedMesh = mesh;
             meshCollider.convex = true;
             submeshObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            submeshObject.AddComponent<MeshRenderer>().materials = baseObject.GetComponent<MeshRenderer>().materials;
+
+            if (extraMaterial != null)
+            {
+                List<Material> materials = new List<Material>(baseObject.GetComponent<MeshRenderer>().materials);
+                materials.Add(extraMaterial);
+                submeshObject.AddComponent<MeshRenderer>().materials = materials.ToArray();
+            }
+            else
+                submeshObject.AddComponent<MeshRenderer>().materials = baseObject.GetComponent<MeshRenderer>().materials;
 
             if (isSeperateObject)
                 submeshObject.AddComponent<CuttableRootObject>();
@@ -189,10 +206,6 @@ namespace SealTheSlice
 
             return submeshObject;
         }
-
-
-        
-
 
 
         private static void FillTheInside(VertexMesh mesh, bool isPositive, CutShape cut, VertexMesh otherMeshToPutInto = null)
@@ -215,9 +228,8 @@ namespace SealTheSlice
                 }
             }
 
-            if (otherMeshToPutInto != null)
-                mesh = otherMeshToPutInto;
 
+            List<Triangle> innerTriangles = new List<Triangle>();
             foreach (var pair in newVertices)
             {
                 LimitedPlane plane = pair.Key;
@@ -225,13 +237,27 @@ namespace SealTheSlice
 
                 Utilities.Organize(ref vertices, plane.Plane.normal);
 
-                GenerateTrianglesForPlane(ref mesh, isPositive, plane.Plane.normal, vertices);
+                innerTriangles.AddRange(GenerateTrianglesForPlane(isPositive, plane.Plane.normal, vertices));
+            }
+
+
+            if (otherMeshToPutInto != null)
+            {
+                foreach (var triangle in innerTriangles)
+                {
+                    otherMeshToPutInto.AddTriangle(triangle);
+                }
+            }
+            else
+            {
+                mesh.AddSubMesh(innerTriangles);
             }
         }
 
         #region Inside Filling
-        private static void GenerateTrianglesForPlane(ref VertexMesh mesh, bool isPositive, Vector3 cutNormal, List<VertexData> pointsAlongPlane)
+        private static List<Triangle> GenerateTrianglesForPlane(bool isPositive, Vector3 cutNormal, List<VertexData> pointsAlongPlane)
         {
+            List<Triangle> triangles = new List<Triangle>();
             Vector3 centerPoint = Vector3.zero;
             foreach (var vertex in pointsAlongPlane)
             {
@@ -252,26 +278,32 @@ namespace SealTheSlice
 
                 float dot = Vector3.Dot(normal, cutNormal);
 
+                Triangle triangle;
                 if (dot > 0)
                 {
                     //used if calculated normal aligns with plane normal
                     if (isPositive)
-                        mesh.AddTriangle(firstVertex.CloneWithNormal(-cutNormal), secondVertex.CloneWithNormal(-cutNormal), halfway.CloneWithNormal(-cutNormal));
+                        triangle = new Triangle(firstVertex.CloneWithNormal(-cutNormal), secondVertex.CloneWithNormal(-cutNormal), halfway.CloneWithNormal(-cutNormal));
                     else
-                        mesh.AddTriangle(secondVertex.CloneWithNormal(cutNormal), firstVertex.CloneWithNormal(cutNormal), halfway.CloneWithNormal(cutNormal));
+                        triangle = new Triangle(secondVertex.CloneWithNormal(cutNormal), firstVertex.CloneWithNormal(cutNormal), halfway.CloneWithNormal(cutNormal));
+
                 }
                 else
                 {
                     //used if calculated normal is opposite to plane normal
                     if (isPositive)
-                        mesh.AddTriangle(secondVertex.CloneWithNormal(-cutNormal), firstVertex.CloneWithNormal(-cutNormal), halfway.CloneWithNormal(-cutNormal));
+                        triangle = new Triangle(secondVertex.CloneWithNormal(-cutNormal), firstVertex.CloneWithNormal(-cutNormal), halfway.CloneWithNormal(-cutNormal));
                     else
-                        mesh.AddTriangle(firstVertex.CloneWithNormal(cutNormal), secondVertex.CloneWithNormal(cutNormal), halfway.CloneWithNormal(cutNormal));
+                        triangle = new Triangle(firstVertex.CloneWithNormal(cutNormal), secondVertex.CloneWithNormal(cutNormal), halfway.CloneWithNormal(cutNormal));
                 }
+
+                triangles.Add(triangle);
             }
+
+            return triangles;
         }
 
-        private static void FixMeshUVs(VertexMesh mesh, Bounds? customBounds = null, bool makeSquareUV = true)
+        private static void FixMeshUVs(List<VertexData> vertices, Bounds? customBounds = null, bool makeSquareUV = true)
         {
             Bounds bounds;
             if (customBounds.HasValue)
@@ -280,7 +312,7 @@ namespace SealTheSlice
             {
                 Vector3 min = Vector3.one * float.MaxValue;
                 Vector3 max = Vector3.one * float.MinValue;
-                foreach (var v in mesh.Vertices)
+                foreach (var v in vertices)
                 {
                     min = Vector3.Min(v.position, min);
                     max = Vector3.Max(v.position, max);
@@ -297,7 +329,7 @@ namespace SealTheSlice
             }
 
             Vector3 minPoint = bounds.min;
-            foreach (var vertex in mesh.Vertices)
+            foreach (var vertex in vertices)
             {
                 Vector3 distance = vertex.position - minPoint;
 
@@ -443,23 +475,32 @@ namespace SealTheSlice
             FillTheInside(outsideMesh, false, cut, outsideMeshFill);
 
             Bounds translatedBounds = matrixTranslator.MoveAround(cuttable.OriginalBounds);
-            FixMeshUVs(insideMeshFill, translatedBounds);
-            FixMeshUVs(outsideMeshFill, translatedBounds);
+            FixMeshUVs(insideMeshFill.Vertices, translatedBounds);
+            FixMeshUVs(outsideMeshFill.Vertices, translatedBounds);
 
             GameObject insideObject;
             if (cutter.KeepInside)
-                insideObject = CloneObject(cuttable, cutter, insideMesh, "inside", matrixTranslator);
+            {
+                matrixTranslator.ReturnNormal(insideMesh);
+                insideObject = CloneObject(cuttable, insideMesh, "inside");
+            }
             else
                 insideObject = null;
 
             GameObject insideObjectFill;
             if (cutter.KeepInside)
-                insideObjectFill = CloneObject(cuttable, cutter, insideMeshFill, "inside fill", matrixTranslator);
+            {
+                matrixTranslator.ReturnNormal(insideMeshFill);
+                insideObjectFill = CloneObject(cuttable, insideMeshFill, "inside fill");
+            }
             else
                 insideObjectFill = null;
 
-            GameObject outsideObject = CloneObject(cuttable, cutter, outsideMesh, "outside", matrixTranslator);
-            GameObject outsideObjectFill = CloneObject(cuttable, cutter, outsideMeshFill, "outside fill", matrixTranslator);
+
+            matrixTranslator.ReturnNormal(outsideMesh);
+            matrixTranslator.ReturnNormal(outsideMeshFill);
+            GameObject outsideObject = CloneObject(cuttable, outsideMesh, "outside");
+            GameObject outsideObjectFill = CloneObject(cuttable, outsideMeshFill, "outside fill");
 
 
             if (cutter.Material != null)
